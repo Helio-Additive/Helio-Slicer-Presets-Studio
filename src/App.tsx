@@ -12,6 +12,7 @@ import {
   dataFilamentConfigLoader,
   dataPrinterConfigLoader,
   dataProcessConfigLoader,
+  detectUserProfileFolder,
   installedFilamentConfigLoader,
   installedModelConfigLoader,
   installedPrinterConfigLoader,
@@ -30,6 +31,7 @@ function App() {
     orcaDataDirectory,
     installedVendorConfigs: vendorConfigs,
     os,
+    slicer,
   } = configState;
 
   const { selectedConfigs, selectedConfigType } = useHookstate(appState);
@@ -37,9 +39,14 @@ function App() {
   useEffect(() => {
     platform().then((a) => {
       os.set(a);
-      setDefaultDirectories(a, orcaInstallationPath, orcaDataDirectory);
+      setDefaultDirectories(
+        a,
+        slicer.get(),
+        orcaInstallationPath,
+        orcaDataDirectory
+      );
     });
-  }, []);
+  }, [slicer]);
 
   useEffect(() => {
     installedVendorConfigLoader();
@@ -49,13 +56,15 @@ function App() {
   }, [orcaInstallationPath]);
 
   useEffect(() => {
-    loadedSystemModelConfigLoader();
+    detectUserProfileFolder().then(() => {
+      loadedSystemModelConfigLoader();
 
-    dataPrinterConfigLoader();
+      dataPrinterConfigLoader();
 
-    dataFilamentConfigLoader();
+      dataFilamentConfigLoader();
 
-    dataProcessConfigLoader();
+      dataProcessConfigLoader();
+    });
 
     selectedConfigs.set(new Set());
     selectedConfigType.set(undefined);

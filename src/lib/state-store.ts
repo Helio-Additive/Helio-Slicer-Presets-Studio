@@ -6,6 +6,7 @@ import { MinPrinterVariantJsonSchema } from "./bindings/MinPrinterVariantJsonSch
 import { MinProcessJsonSchema } from "./bindings/MinProcessJsonSchema";
 import { VendorJsonSchema } from "./bindings/VendorJsonSchema";
 import { ConfigLocationType, ConfigType } from "./commons";
+import { DEFAULT_USER_PROFILE_FOLDER, SlicerType } from "./constants";
 
 export type fileProperty = { fileName: string };
 export type familyProperty = { family: string };
@@ -34,6 +35,8 @@ export type InstantiatedConfigStateType<T> = Record<
 export type NamedConfigStateType<T> = Record<string, T & fileProperty>;
 
 export const globalStateObject = {
+  slicer: "orca" as SlicerType,
+  userProfileFolder: DEFAULT_USER_PROFILE_FOLDER as string,
   orcaInstallationPath: undefined as string | undefined,
   orcaDataDirectory: undefined as string | undefined,
   errLoadingInstallationPath: undefined as string | undefined,

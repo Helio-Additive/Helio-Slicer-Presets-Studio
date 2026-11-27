@@ -58,6 +58,27 @@ pub fn check_directory(path: &str) -> bool {
     }
 }
 
+/// Lists the names of the folders inside `path`, most recently modified first.
+#[tauri::command]
+pub fn list_subdirectories(path: &str) -> Result<Vec<String>, String> {
+    let entries = std::fs::read_dir(path).map_err(|e| e.to_string())?;
+
+    let mut dirs: Vec<(std::time::SystemTime, String)> = entries
+        .filter_map(|entry| entry.ok())
+        .filter(|entry| entry.path().is_dir())
+        .map(|entry| {
+            let modified = entry
+                .metadata()
+                .and_then(|m| m.modified())
+                .unwrap_or(std::time::SystemTime::UNIX_EPOCH);
+            (modified, entry.file_name().to_string_lossy().into_owned())
+        })
+        .collect();
+
+    dirs.sort_by(|a, b| b.0.cmp(&a.0));
+    Ok(dirs.into_iter().map(|(_, name)| name).collect())
+}
+
 #[tauri::command]
 pub fn check_file(path: &str) -> bool {
     let path = path::Path::new(path);

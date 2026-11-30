@@ -279,7 +279,9 @@ pub fn load_all_system_vendor_profiles(
                         ))
                     }
                     Err(err) => {
-                        println!("{:#?}", err);
+                        // Not every JSON file in the profiles folder is a vendor
+                        // file (Bambu Studio ships a few extras). Skip those.
+                        println!("Skipping {} (not a vendor profile: {})", vendor_json_file, err);
                         None
                     }
                 }

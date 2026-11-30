@@ -150,7 +150,9 @@ export const setOsAndDefaultDirectories = async (
     );
   }
 
-  const dataDirectory = (await homeDir()) + defaults.dataSubdirectory;
+  // homeDir() ends with a slash on some platforms; avoid "//" in the path.
+  const dataDirectory =
+    (await homeDir()).replace(/[\\/]+$/, "") + defaults.dataSubdirectory;
   const dataExists = await checkDirectoryExists(dataDirectory);
   if (dataExists) {
     orcaDataDirectory.set(dataDirectory);

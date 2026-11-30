@@ -7,7 +7,7 @@ use commons::{
     add_new_prop_to_file, analyse_installed_filament_config, analyse_installed_printer_config,
     analyse_installed_process_config, analyse_vendor_config, check_collision_in_config_file,
     check_directory, check_file, check_in_set, copy_file, create_directory, delete_file,
-    duplicate_vendor, find_possible_values, populate_key_set, rename_config, rename_file,
+    duplicate_vendor, find_possible_values, list_subdirectories, populate_key_set, rename_config, rename_file,
     show_in_folder, write_to_file,
 };
 use configuration_loader::{
@@ -189,6 +189,7 @@ fn main() {
             save_and_zip_json,
             check_directory,
             check_file,
+            list_subdirectories,
             show_in_folder,
             load_all_process_presets,
             write_to_file,

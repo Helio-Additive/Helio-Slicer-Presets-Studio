@@ -22,7 +22,8 @@ import { PrinterVariantJsonSchema } from "./bindings/PrinterVariantJsonSchema";
 import { ProcessJsonSchema } from "./bindings/ProcessJsonSchema";
 import { VendorJsonSchema } from "./bindings/VendorJsonSchema";
 import {
-  directoryDefaults,
+  DEFAULT_USER_PROFILE_FOLDER,
+  FILAMENT_LIBRARY_VENDOR,
   FILAMENT_SUBDIRECTORY,
   INSTALLED_SYSTEM_PROFILES_SUBDIRECTORY,
   INSTALLED_SYSTEM_PROFILES_SUBDIRECTORY_MACOS,
@@ -32,6 +33,8 @@ import {
   MACHINE_SUBDIRECTORY,
   NEW_FILE_FILE_NAME_PLACEHOLDER,
   PROCESS_SUBDIRECTORY,
+  slicerDefinitions,
+  SlicerType,
 } from "./constants";
 import { removeVariantFromModel } from "./edit-config-helpers";
 import { printer_model_properties_map } from "./model-configuration-options";
@@ -118,88 +121,86 @@ export function mergeListProps<T>(
   return mergedProps;
 }
 
+export const getSlicerDisplayName = () =>
+  slicerDefinitions[globalState.slicer.get({ stealth: true }) as SlicerType]
+    .displayName;
+
 export const setOsAndDefaultDirectories = async (
   os: string,
+  slicer: SlicerType,
   orcaInstallationPath: State<string | undefined, {}>,
   orcaDataDirectory: State<string | undefined, {}>
 ) => {
-  switch (os) {
-    case "darwin": {
-      checkDirectoryExists(directoryDefaults.darwin.installationDirectory).then(
-        (res) => {
-          if (res) {
-            orcaInstallationPath.set(
-              directoryDefaults.darwin.installationDirectory
-            );
-            toast("Set default installation directory", {
-              type: "success",
-            });
-          } else
-            toast(
-              "Default installation directory does not exist.\nPlease set manually",
-              { type: "error" }
-            );
-        }
-      );
+  if (os !== "darwin" && os !== "win32") return;
 
-      homeDir().then((homeDirectory) => {
-        const dataDirectory =
-          homeDirectory + directoryDefaults.darwin.dataSubdirectory;
-        checkDirectoryExists(dataDirectory).then((res) => {
-          if (res) {
-            orcaDataDirectory.set(dataDirectory);
-            toast("Set default data directory", {
-              type: "success",
-            });
-          } else
-            toast(
-              "Default data directory does not exist.\nPlease set manually",
-              { type: "error" }
-            );
-        });
-      });
+  const { displayName, directoryDefaults } = slicerDefinitions[slicer];
+  const defaults = directoryDefaults[os];
 
-      break;
-    }
-
-    case "win32": {
-      checkDirectoryExists(directoryDefaults.win32.installationDirectory).then(
-        (res) => {
-          if (res) {
-            orcaInstallationPath.set(
-              directoryDefaults.win32.installationDirectory
-            );
-            toast("Set default installation directory", {
-              type: "success",
-            });
-          } else
-            toast(
-              "Default installation directory does not exist.\nPlease set manually",
-              { type: "error" }
-            );
-        }
-      );
-
-      homeDir().then((homeDirectory) => {
-        const dataDirectory =
-          homeDirectory + directoryDefaults.win32.dataSubdirectory;
-        checkDirectoryExists(dataDirectory).then((res) => {
-          if (res) {
-            orcaDataDirectory.set(dataDirectory);
-            toast("Set default data directory", {
-              type: "success",
-            });
-          } else
-            toast(
-              "Default data directory does not exist.\nPlease set manually",
-              { type: "error" }
-            );
-        });
-      });
-
-      break;
-    }
+  const installationExists = await checkDirectoryExists(
+    defaults.installationDirectory
+  );
+  if (installationExists) {
+    orcaInstallationPath.set(defaults.installationDirectory);
+    toast(`Found ${displayName} installation`, { type: "success" });
+  } else {
+    orcaInstallationPath.set(undefined);
+    toast(
+      `Default ${displayName} installation directory does not exist.\nPlease set manually`,
+      { type: "error" }
+    );
   }
+
+  // homeDir() ends with a slash on some platforms; avoid "//" in the path.
+  const dataDirectory =
+    (await homeDir()).replace(/[\\/]+$/, "") + defaults.dataSubdirectory;
+  const dataExists = await checkDirectoryExists(dataDirectory);
+  if (dataExists) {
+    orcaDataDirectory.set(dataDirectory);
+    toast(`Found ${displayName} data directory`, { type: "success" });
+  } else {
+    orcaDataDirectory.set(undefined);
+    toast(
+      `Default ${displayName} data directory does not exist.\nPlease set manually`,
+      { type: "error" }
+    );
+  }
+};
+
+/**
+ * Slicers keep user presets in `<data dir>/user/<folder>`. The folder is
+ * `default` when signed out, and the cloud account ID when signed in (Bambu
+ * Studio does this, and OrcaSlicer can too). Pick the most recently used one.
+ */
+export const detectUserProfileFolder = async () => {
+  const { orcaDataDirectory, userProfileFolder } = globalState;
+  const dataDirectory = orcaDataDirectory.get({ stealth: true });
+
+  if (!dataDirectory) {
+    userProfileFolder.set(DEFAULT_USER_PROFILE_FOLDER);
+    return;
+  }
+
+  try {
+    const folders: string[] = await invoke("list_subdirectories", {
+      path: dataDirectory + LOADED_USER_PROFILES_SUBDIRECTORY,
+    });
+    const chosen = folders[0] ?? DEFAULT_USER_PROFILE_FOLDER;
+    userProfileFolder.set(chosen);
+    if (chosen !== DEFAULT_USER_PROFILE_FOLDER)
+      toast(`Using user presets from folder '${chosen}'`, { type: "info" });
+  } catch {
+    userProfileFolder.set(DEFAULT_USER_PROFILE_FOLDER);
+  }
+};
+
+export const getUserProfilesDirectory = () => {
+  const { orcaDataDirectory, userProfileFolder } = globalState;
+  return (
+    orcaDataDirectory.get({ stealth: true }) +
+    LOADED_USER_PROFILES_SUBDIRECTORY +
+    "/" +
+    userProfileFolder.get({ stealth: true })
+  );
 };
 
 export const installedVendorConfigLoader = async () => {
@@ -475,9 +476,7 @@ export async function dataConfigLoader<
       });
 
       const userConfigDirectory =
-        orcaDataDirectory.get({ stealth: true }) +
-        LOADED_USER_PROFILES_SUBDIRECTORY +
-        loadedUserProfilesConfigSubdirectory;
+        getUserProfilesDirectory() + loadedUserProfilesConfigSubdirectory;
       const userBaseDirectory =
         userConfigDirectory + LOADED_USER_PROFILES_BASE_SUBDIRECTORY;
 
@@ -1023,7 +1022,7 @@ export const deinherit_and_load_all_props: any = async <
           ) as (T & fileProperty & familyProperty) | undefined;
 
           const tempWarning: ErrWan = {
-            text: "could not find ancestor in loaded presets. This means the config might not appear in OrcaSlicer.",
+            text: `could not find ancestor in loaded presets. This means the config might not appear in ${getSlicerDisplayName()}.`,
             type: "warning",
           };
 
@@ -1040,7 +1039,7 @@ export const deinherit_and_load_all_props: any = async <
               configName,
               type,
               "loaded_system",
-              "OrcaFilamentLibrary"
+              FILAMENT_LIBRARY_VENDOR
             ) as (T & fileProperty & familyProperty) | undefined;
 
             if (orcaFilamentLibraryConfigRes) {
@@ -1654,10 +1653,7 @@ export function getDirectoryFromTypeAndLocation(
       break;
 
     case "user":
-      directoryPathList.push(
-        orcaDataDirectory.get({ stealth: true }) +
-          LOADED_USER_PROFILES_SUBDIRECTORY
-      );
+      directoryPathList.push(getUserProfilesDirectory());
       break;
   }
 
@@ -1831,20 +1827,18 @@ export async function exportFlattened(
 export function getFilamentLibraryFilaments(filterInstantiated = false) {
   const { installedFilamentConfigs } = globalState;
 
-  let filaments: string[] = [];
+  // Only OrcaSlicer ships a shared filament library; Bambu Studio does not.
+  const library = installedFilamentConfigs[FILAMENT_LIBRARY_VENDOR];
+  if (!library.value) return [];
 
-  if (installedFilamentConfigs["OrcaFilamentLibrary"].keys) {
-    filaments = installedFilamentConfigs["OrcaFilamentLibrary"]
-      .keys as string[];
+  let filaments = library.keys as string[];
 
-    if (filterInstantiated)
-      filaments = filaments.filter(
-        (configName) =>
-          installedFilamentConfigs["OrcaFilamentLibrary"][configName].get({
-            stealth: true,
-          }).Ok?.instantiation === "true"
-      );
-  }
+  if (filterInstantiated)
+    filaments = filaments.filter(
+      (configName) =>
+        library[configName].get({ stealth: true }).Ok?.instantiation ===
+        "true"
+    );
 
   return filaments;
 }

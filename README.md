@@ -1,4 +1,4 @@
-# Understanding OrcaSlicer Config System
+# Understanding OrcaSlicer and Bambu Studio Config System
 
 ### The doc is written for OrcaSlicer but about 90% of it is applicable as it is to BambuStudio and PrusaSlicer
 
@@ -13,20 +13,32 @@
 When you first open the config manager you will be greeted with this screen.
 ![File Loader Tab](docs/images/file_loader_tab.png)
 
-[**Orca Installation Directory**](docs/config-locations.md#installed): this is the path where OrcaSlicer is installed. For windows it is the path in `Program Files`. For Mac OS, it is the Application Package.
+**Slicer**: pick **OrcaSlicer** or **Bambu Studio** at the top of the screen. The app fills in that slicer's default folders for you.
+
+[**Installation Directory**](docs/config-locations.md#installed): this is the path where the slicer is installed. For Windows it is the path in `Program Files`. For macOS, it is the application package.
 
 #### Defaults
 
-**Windows**: C:/Program Files/OrcaSlicer <br>
-**MacOS**: /AppData/Roaming/OrcaSlicer.app <br>
+| | OrcaSlicer | Bambu Studio |
+|---|---|---|
+| **Windows** | `C:/Program Files/OrcaSlicer` | `C:/Program Files/Bambu Studio` |
+| **macOS** | `/Applications/OrcaSlicer.app` | `/Applications/BambuStudio.app` |
+
 **Linux**: Those nerds can figure it out themselves
 
 These defaults will be loaded automatically when you open the app. If the installation folder has been changed, you will have to manually set it.
 
-[**Orca Data Directory**](docs/config-locations.md#loaded): This is the path where OrcaSlicer stores configuration data. You can open it by launching orca slicer and finding this option:
+[**Data Directory**](docs/config-locations.md#loaded): This is the path where the slicer stores configuration data (`%APPDATA%/OrcaSlicer` or `%APPDATA%/BambuStudio` on Windows, `~/Library/Application Support/OrcaSlicer` or `~/Library/Application Support/BambuStudio` on macOS). In OrcaSlicer you can open it by finding this option:
 ![orca configuration folder](docs/images/how_to_open_config_directory.png)
 
 The default for this will also be automatically loaded on launch. You only need to set it if a non default folder has been set for configurations.
+
+Your own presets live in `user/default` inside the data directory, or in `user/<account ID>` if you are signed in to Bambu or Orca cloud. The app picks the most recently used one automatically.
+
+#### Bambu Studio notes
+
+- Bambu Studio has no shared filament library like OrcaSlicer's `OrcaFilamentLibrary`, so that step is skipped.
+- The list of known settings comes from OrcaSlicer. A few Bambu-only settings may show as unknown in the analysis tab.
 
 # Config Operations
 
